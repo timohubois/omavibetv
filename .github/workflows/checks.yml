@@ -14,8 +14,11 @@ jobs:
     steps:
       - name: Install build dependencies
         run: |
-          pacman -Syu --needed --noconfirm git cmake ninja diffutils jq python uv \
-            libnm libpng nlohmann-json ttf-jetbrains-mono-nerd adwaita-fonts ttf-liberation
+          # Without FriBidi, Pillow silently switches text layout and changes the firmware glyphs.
+          pacman -Syu --needed --noconfirm git cmake ninja diffutils jq python uv tzdata \
+            libnm libpng nlohmann-json fribidi ttf-jetbrains-mono-nerd adwaita-fonts ttf-liberation
+          # The Wi-Fi provisioning test reads the TZif rule from /etc/localtime.
+          ln -sf /usr/share/zoneinfo/UTC /etc/localtime
           useradd -m builder
           # The vault test needs a machine ID, even in a disposable container.
           grep -qsE '^[0-9a-f]{32}$' /etc/machine-id || tr -d - </proc/sys/kernel/random/uuid >/etc/machine-id
@@ -32,7 +35,8 @@ jobs:
 
       - name: Check source archive and reproducibility
         run: |
-          install -d -o builder build firmware/.pio
+          # PlatformIO checks that the project directory itself is writable.
+          install -d -o builder build firmware
           runuser -u builder -- bash tests/source/run.sh
           runuser -u builder -- bash tests/plugin/updates.sh
 
