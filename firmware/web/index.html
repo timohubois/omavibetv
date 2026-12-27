@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>OmaVibeTV · Web remote</title>
+<style>
+*{box-sizing:border-box}
+[hidden],p:empty{display:none!important}
+:root{--bg:#1a1b26;--fg:#a9b1d6;--accent:#7aa2f7;--urgent:#f7768e;--line:color-mix(in srgb,var(--fg) 12%,var(--bg));--field:color-mix(in srgb,var(--fg) 4%,var(--bg));--selected:color-mix(in srgb,var(--fg) 18%,var(--bg));--stroke:color-mix(in srgb,var(--fg) 40%,var(--bg));--dim:color-mix(in srgb,var(--fg) 80%,var(--bg));--caption:color-mix(in srgb,var(--fg) 75%,black);--knob:color-mix(in srgb,var(--fg) 80%,black);--touch:0px;color-scheme:dark;accent-color:var(--accent)}
+body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.35 'JetBrains Mono','JetBrainsMono Nerd Font',ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace}
+main{max-width:380px;margin:auto;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+fieldset,h1,p,hr{margin:0;min-width:0;padding:0;border:0}
+section,#home,#viewOptions,#visit,form,form label{display:grid;grid-template-columns:100%;gap:6px}
+hr{border-top:1px solid var(--line);margin:8px 0}
+p,small{font-size:11px;color:var(--dim)}
+strong{color:var(--fg)}
+h1{font-size:14px}
+h2,#connection,#lighting,#playback label{color:var(--caption);font-size:10px;font-weight:bold}
+h2{margin:0}
+#connection{letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+.row,.options,button,.pick,#choices label{display:flex;align-items:center;gap:6px}
+.row{justify-content:space-between}
+button,select,input{font:inherit;color:inherit;min-width:0;border:1px solid var(--stroke);border-radius:0;min-height:max(30px,var(--touch));background:none;margin:0}
+button,select,input[type=range],#choices label{cursor:pointer;touch-action:manipulation}
+button{justify-content:center;gap:8px;padding:4px 6px}
+button:disabled,.pick:has(select:disabled),#choices label:has(:disabled){opacity:.45;cursor:default}
+button:enabled:active{background:var(--selected)}
+@media(hover:hover){button:enabled:hover,.pick:has(select:enabled:not([hidden])):hover,#choices label:not(:has(:disabled)):hover{background:color-mix(in srgb,var(--fg) 8%,var(--bg));box-shadow:inset 0 0 0 1px var(--selected)}}
+:focus-visible,.pick:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+svg{flex:none;display:block;width:14px;height:14px}
+.square{width:max(34px,var(--touch));min-height:max(34px,var(--touch));padding:0;border:0;color:var(--caption)}
+.square:is(:hover,:focus-visible){color:var(--accent);outline:1px solid color-mix(in srgb,var(--accent) 25%,var(--bg));outline-offset:-1px}
+[data-icon=gear] svg,[data-icon=grid] svg,[data-icon=robot] svg{fill:currentColor;fill-rule:evenodd;stroke-width:1}
+#gear svg{width:16px;height:16px}
+.square:not(#gear) svg{stroke-width:2.4}
+#panel{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:14px}
+#panel>.row{gap:8px;min-height:35px}
+#logo svg{width:24px;height:24px;margin:-2px 12px -2px -2px}
+#panel .row>div{flex:1}
+#panel:has(#power[aria-checked=false]:not([hidden])){margin:0;border:0;padding:0}
+#power{width:54px;min-height:max(34px,var(--touch));margin:0}
+#saveFailed{margin-top:12px}
+.options{gap:4px}
+.options button{flex:1;align-self:stretch;min-height:max(29px,var(--touch));padding:2px 1px;font-size:11px}
+.options [aria-pressed=true]{font-weight:bold;background:var(--selected)}
+.tabs button{gap:7px;min-height:max(33px,var(--touch));border:0}
+#screen{width:100%;max-width:252px;margin:auto;aspect-ratio:1;display:grid;place-items:center;position:relative;background:color-mix(in srgb,var(--fg) 10%,var(--bg));padding:6px}
+canvas{display:block;width:100%;height:auto}
+#placeholder{position:absolute;inset:6px;background:var(--bg);display:grid;align-content:center;justify-items:center;gap:6px}
+#screen.compact{aspect-ratio:auto;max-width:none;padding:0;background:none}
+.compact #placeholder{position:static;width:100%;display:flex;gap:8px}
+#previewHint{display:block;margin-top:2px}
+#home.paused #screen~*,#configure[hidden]+hr{display:none}
+#views{height:max(34px,var(--touch))}
+.pick{position:relative;min-width:0;min-height:max(28px,var(--touch));background:var(--field);border:1px solid var(--stroke);padding:0 10px;justify-content:space-between;white-space:nowrap}
+.pick select{contain:paint;position:absolute;z-index:1;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);min-height:0;opacity:0}
+.pick svg{width:10px;height:10px;transform:rotate(90deg);color:var(--dim)}
+#picker{flex:1}
+#viewTitle{overflow:hidden;text-overflow:ellipsis}
+#picker:has([hidden]){justify-content:center;background:none;border:0}
+#viewSelect[hidden]~i{display:none}
+#playback{border-top:1px solid var(--line);margin:8px 0 10px;padding-top:14px}
+#playback label{margin-right:auto}
+#playback .pick{width:170px}
+#playback #duration{width:70px}
+#percent{padding-right:6px}
+#level{appearance:none;-webkit-appearance:none;width:100%;padding:0 6px;touch-action:pan-y;border:0;background:linear-gradient(to right,var(--fg) var(--value),var(--selected) var(--value)) center / calc(100% - 26px) 4px no-repeat}
+#level::-webkit-slider-thumb{-webkit-appearance:none;background:var(--fg);border:2px solid var(--bg);width:14px;height:14px;border-radius:50%}
+#level::-moz-range-thumb{background:var(--fg);border:2px solid var(--bg);width:10px;height:10px;border-radius:50%}
+.toggle,#choices label,.action{width:100%;padding:4px 6px;border:0;text-align:left;justify-content:space-between;gap:8px}
+#choices label{min-height:max(30px,var(--touch))}
+#choices label+label{margin-top:4px}
+.toggle small,#choices small{display:block;margin-top:2px}
+.toggle:after,#choices input{content:'';box-sizing:border-box;appearance:none;-webkit-appearance:none;flex:none;width:42px;height:22px;min-height:0;cursor:inherit;padding:0;margin:0;border:1px solid var(--stroke);background:linear-gradient(var(--knob),var(--knob)) 2px center / 16px 16px no-repeat var(--field)}
+.toggle[aria-pressed=true]:after,#power[aria-checked=true]:after,#choices input:checked{background-position:right 2px center;background-color:var(--selected);background-image:linear-gradient(var(--fg),var(--fg));border-color:transparent}
+.action{justify-content:flex-start;min-height:max(33px,var(--touch))}
+#display{gap:4px}
+#display hr,#desktopSignIn hr{margin:10px 0}
+#settings h2,#workspaceNote{margin-top:6px}
+#device .row{color:var(--dim);min-height:26px}
+#device .row,#message,p:not(#saveFailed),.options:not(.tabs),#themePicker{margin-inline:6px}
+#device b{font-weight:normal;color:var(--fg);max-width:65%;overflow-wrap:anywhere;text-align:right}
+#wifi{white-space:pre-wrap}
+.wide,form{margin-top:6px}
+#desktopSignIn p{margin:6px 0}
+.wide,form input{width:100%}
+form{gap:14px}
+form input{background:var(--field);padding:6px 10px}
+#requestNumber{color:var(--accent);margin:4px 0;text-align:center;font-size:36px;letter-spacing:5px}
+.urgent,#connection.urgent{color:var(--urgent)}
+button.urgent,input:user-invalid,#accept{border-color:color-mix(in srgb,var(--urgent) 56%,var(--bg))}
+#message:not(:empty){margin-bottom:14px;font-size:11px}
+dialog{background:var(--bg);color:var(--fg);padding:18px;border:1px solid var(--accent);width:316px;font-size:14px}
+dialog::backdrop{background:color-mix(in srgb,var(--bg) 70%,transparent)}
+dialog .row{justify-content:flex-end;gap:10px;margin-top:20px}
+dialog button{width:88px;font-size:10px;min-height:max(34px,var(--touch))}
+dialog button:focus{color:var(--accent);border-color:currentColor;outline:0;background:var(--field)}
+#accept:focus{color:var(--urgent);border-color:currentColor;background:color-mix(in srgb,var(--urgent) 22%,var(--bg))}
+@media(any-pointer:coarse),(max-width:499px),(max-height:499px){
+  :root{--touch:44px}
+  form input,select{font-size:16px}
+  #connection,h2,#playback label,#lighting,dialog button{font-size:11px}
+  main{padding-block-start:12px}
+  #panel{padding-bottom:10px;margin-bottom:10px}
+  #playback{padding-top:8px;margin-block:4px}
+}
+@media(max-width:379px){
+  main{padding-inline:12px}
+  .tabs button{flex-direction:column;gap:2px}
+  #playback .pick{padding-inline:6px;gap:2px;width:154px}
+  #playback #duration{width:52px}
+}
+@media(max-height:600px){main{padding-block:8px max(8px,env(safe-area-inset-bottom))}}
+@media(min-width:500px){body{background:color-mix(in srgb,var(--bg) 90%,black)}main{background:var(--bg);margin:24px auto;box-shadow:0 12px 36px #0002}}
+</style>
+</head>
+<body>
+<main>
+<fieldset id="controls">
+  <header id="panel">
+    <div class="row">
+      <i id="logo" data-icon="tv"></i>
+      <div><h1>OmaVibeTV</h1><div id="connection">Web remote</div></div>
+      <button id="close" class="square" data-tab="remote" data-icon="close" aria-label="Back" hidden></button>
+      <button id="gear" class="square" data-tab="display" data-icon="gear" aria-label="Settings" hidden></button>
+      <button id="power" class="toggle" role="switch" aria-label="Display power" aria-checked="false" hidden></button>
+    </div>
+    <p id="saveFailed" class="urgent" role="alert" hidden>The display could not save its settings. Recent changes may be lost on restart.</p>
+  </header>
+  <div role="status" id="message"></div>
+  <section id="loading">
+    <p id="connecting">Connecting to the display…</p>
+  </section>
+  <section id="pair" hidden>
+    <div id="desktopSignIn" hidden>
+      <h2>Temporary session</h2>
+      <p>Use this computer without replacing a paired browser. Access ends when the Omarchy panel disconnects or after 8 hours.</p>
+      <button class="wide" id="continue">Continue with Omarchy</button>
+      <hr>
+    </div>
+    <h2>Browser pairing</h2>
+    <p id="pairIntro">Your desktop and this browser pair separately.</p>
+    <p>Click the <strong>TV icon</strong> in the Omarchy bar, then <strong>Settings → Web remote → Pair browser</strong>. Enter the six digits shown in that panel or on the TV within two minutes.</p>
+    <form id="pairForm" autocomplete="off">
+      <label>Web remote code<input id="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="Six-digit TV code"></label>
+      <button>Pair browser</button>
+    </form>
+    <p>If a browser is already paired, choose Replace browser. Its access ends when the new code is accepted. HTTP is not encrypted. Use only a trusted network.</p>
+    <hr>
+    <h2>First setup without Omarchy?</h2>
+    <p>Join the display’s setup hotspot, open <strong>192.168.4.1</strong> and use the code on the display.</p>
+  </section>
+  <section id="approval" hidden>
+    <p>Click the <strong>TV icon</strong> in the Omarchy bar to open the OmaVibeTV panel. Within 90 seconds, approve only the request matching this number:</p>
+    <div id="requestNumber" role="status"></div>
+    <button id="cancelRequest">Cancel</button>
+  </section>
+  <section id="remote" hidden>
+    <div id="home">
+      <div id="screen">
+        <canvas id="preview" width="240" height="240" role="img" aria-label="TV screen preview" hidden></canvas>
+        <div id="placeholder"><i id="previewIcon"></i><div><span id="previewTitle"></span><small id="previewHint"></small></div></div>
+      </div>
+      <div id="numbers" class="options tabs" role="group" aria-label="Workspace"></div>
+      <div id="views" class="row">
+        <button id="viewPrev" class="square" data-icon="back" aria-label="Previous view"></button>
+        <span id="picker" class="pick">
+          <select id="viewSelect" aria-label="Choose view" autocomplete="off"></select>
+          <span id="viewTitle"></span><i data-icon="next"></i>
+        </span>
+        <button id="viewNext" class="square" data-icon="next" aria-label="Next view"></button>
+      </div>
+      <p id="unavailable"></p>
+      <div id="playback" class="row">
+        <label for="mode">Display mode</label>
+        <div class="pick">
+          <select id="mode" autocomplete="off"></select>
+          <span id="modeName"></span><i data-icon="next"></i>
+        </div>
+        <div class="pick" id="duration" hidden>
+          <select id="interval" aria-label="View interval" autocomplete="off"></select>
+          <select id="rotation" aria-label="Workspace interval" autocomplete="off"></select>
+          <span id="seconds"></span><i data-icon="next"></i>
+        </div>
+      </div>
+      <label class="row" id="lighting" for="level">Brightness<output id="percent" for="level"></output></label>
+      <input id="level" type="range" min="5" max="100">
+    </div>
+  </section>
+  <section id="settings" hidden>
+    <input type="hidden" id="target">
+    <div class="options tabs" id="targetOptions" role="group" aria-label="Workspace"></div>
+    <p id="workspaceNote"></p>
+    <h2>Layout</h2>
+    <input type="hidden" id="layout">
+    <div class="options" id="layoutOptions" role="group" aria-label="Layout"></div>
+    <p id="layoutHint"></p>
+    <div id="viewOptions">
+      <div id="visit" hidden>
+        <h2>When rotating workspaces</h2>
+        <input type="hidden" id="advance">
+        <div id="advanceOptions" class="options" role="group" aria-label="When rotating workspaces"></div>
+      </div>
+      <h2 id="shownLabel"></h2>
+      <p id="choiceHint"></p>
+      <div id="choices"></div>
+    </div>
+  </section>
+  <section id="display" hidden>
+    <button id="configure" class="action"><i data-icon="grid"></i>Workspaces</button>
+    <hr>
+    <h2>Follow Omarchy</h2>
+    <button id="followTheme" class="toggle" aria-label="Follow Omarchy theme" aria-describedby="activeTheme"><span>Theme<small id="activeTheme"></small></span></button>
+    <div class="pick" id="themePicker" hidden>
+      <select id="theme" aria-label="Display theme" hidden><option value="keep" disabled>Custom</option></select>
+      <span id="themeName"></span><i data-icon="next"></i>
+    </div>
+    <button id="followFont" class="toggle" aria-label="Follow Omarchy font" aria-describedby="activeFont"><span>Font<small id="activeFont"></small></span></button>
+    <input type="hidden" id="font">
+    <div class="options" id="fontOptions" role="group" aria-label="Display font" hidden></div>
+    <button id="followClock" class="toggle" aria-label="Follow Omarchy clock format" aria-describedby="activeClock"><span>Clock format<small id="activeClock"></small></span></button>
+    <input type="hidden" id="clock">
+    <div class="options" id="clockOptions" role="group" aria-label="Clock format" hidden></div>
+    <p id="clockMissing" hidden>Waiting for the display to set its clock.</p>
+    <button id="lockFollow" class="toggle" aria-label="Follow Omarchy lock screen" aria-describedby="activeLock"><span>Lock screen<small id="activeLock"></small></span></button>
+    <hr>
+    <h2>Connection</h2>
+    <button id="access" class="action" data-tab="device"><i data-icon="gear"></i>Device &amp; access</button>
+  </section>
+  <section id="device" hidden>
+    <h2>Device</h2>
+    <div class="row">Wi-Fi<b id="wifi" dir="auto"></b></div>
+    <div class="row">Address<b id="ip"></b></div>
+    <button id="change" class="action">Change Wi-Fi…</button>
+    <hr>
+    <h2>Firmware</h2>
+    <div class="row">Version<b id="firmware"></b></div>
+    <button id="restart" class="action">Restart display…</button>
+    <hr>
+    <h2>Access</h2>
+    <div class="row">Omarchy<b id="desktop"></b></div>
+    <div class="row">Screen preview<b id="permission"></b></div>
+    <p>Only the Omarchy TV panel can allow screen preview and change what’s shared.</p>
+    <p id="sessionNote" hidden>Temporary access ends when the Omarchy panel disconnects or after 8 hours. Signing out leaves any paired browser connected.</p>
+    <button class="action urgent" id="logout">Unpair this browser…</button>
+    <p>Use this remote only on trusted Wi-Fi. HTTP is not encrypted.</p>
+  </section>
+  <section id="network" hidden>
+    <p>Enter one trusted 2.4 GHz Wi-Fi network for the display.</p>
+    <p><strong>HTTP is not encrypted.</strong> Others on the network could read your Wi-Fi password. Never use public Wi-Fi.</p>
+    <form id="wifiForm" autocomplete="off">
+      <label>Network name (SSID)<input id="ssid" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>Wi-Fi password<input id="key" required type="password" autocomplete="off"></label>
+      <p>Changing Wi-Fi may disconnect this browser. Join the new network and open <strong>omavibetv.local</strong> to reconnect. If you paired by IP address and it changes, pair this browser again through Omarchy.</p>
+      <button id="connectWifi">Connect display</button>
+    </form>
+  </section>
+  <section id="reconnect" hidden>
+    <p id="result"></p>
+    <p>Join the new Wi-Fi and open <strong>omavibetv.local</strong>. For first setup, use the new TV code. If your paired IP changed, pair again through Omarchy. Still on the setup hotspot? Open <strong>192.168.4.1</strong>.</p>
+  </section>
+</fieldset>
+<button class="wide" id="retry" hidden>Check connection</button>
+</main>
+<dialog id="dialog" aria-labelledby="question" closedby="any">
+  <div id="question"></div>
+  <div class="row"><button id="cancel" autofocus>Cancel</button><button id="accept"></button></div>
+</dialog>
+<script src="../../plugin/Themes.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// Original remote controls and workspace symbols on a 24-unit grid.
+const icons = {
+  tv:'M7 2l5 4 5-4M2 6h20v14H2zM16 7v12m3-9v1m0 4v1M6 22h2m8 0h2',
+  close:'M6 6l12 12M6 18L18 6',
+  gear:'M10 2h4v3l2 1 2-2 2 2-2 2 1 2h3v4h-3l-1 2 2 2-2 2-2-2-2 1v3h-4v-3l-2-1-2 2-2-2 2-2-1-2H2v-4h3l1-2-2-2 2-2 2 2 2-1zM8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
+  back:'M16 4L8 12l8 8', next:'M8 4l8 8-8 8',
+  lock:'M4 10h16v10H4zM7 10V8a5 5 0 0 1 10 0v2m-5 4v2',
+  wifi:'M2 9Q12 0 22 9M6 13q6-6 12 0M9 17q3-3 6 0M12 20h.1',
+  grid:'M2 3h20v6H2zM2 12h8v9H2zM13 12h9v9h-9z',
+  robot:'M10 2h4v2h-1v3h5l3 3v3h2v4h-2v3H3v-3H1v-4h2v-3l3-3h5V4h-1zM6 11h4v5H6zM14 11h4v5h-4z',
+  cpu:'M5 5h14v14H5zM9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
+  weather:'M6 20a4 4 0 0 1 0-8 5 5 0 0 1 10 1h1a3.5 3.5 0 0 1 0 7zM14 6a4 4 0 0 1 5 5M16 2v1m4 2 1-1m0 5h1M11 5l-1-1',
+};
+function icon(el,name) {
+  el.dataset.icon = name;
+  el.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
+}
+for (const el of document.querySelectorAll('[data-icon]')) icon(el,el.dataset.icon);
+const fonts = ['JetBrains Mono','Adwaita Mono','Desk Mono'];
+const names = ['Overview','Agents','System','Weather'];
+function workspaceButton(i) {
+  const button = document.createElement('button');
+  icon(button,['grid','robot','cpu','weather'][i]);
+  button.append(names[i]);
+  return button;
+}
+const kinds = [['Clock','Agent limits','Weather'],['Limits','Details'],['CPU','Memory','Network'],['Current','Forecast']];
+const viewHints = [
+  ['Add a clock-only view.','Show usage limits with the clock.','Show local weather with the clock.'],
+  ['Show usage and reset times.','Show balances, plans, account status and token totals.'],
+  ['Show load and temperature when available.','Show memory usage.','Show download and upload rates.'],
+  ['Show local temperature and conditions.','Show today and the next two days.']
+];
+const intervals = [5,10,15,30];
+const groups = {};
+function choices(id,labels,values) {
+  groups[id] = labels.map((text,i)=>{
+    const button = id === 'target' ? workspaceButton(i) : document.createElement('button');
+    if (id !== 'target') button.append(text);
+    button.onclick = () => {
+      const field = $(id);
+      field.value = values[i];
+      field.onchange({target:field});
+    };
+    $(id+'Options').append(button);
+    return button;
+  });
+}
+function selected(id,index) {
+  groups[id].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+}
+for (const [name,colors] of Object.entries(palettes)) $('theme').add(new Option(name,colors));
+const periods=[5,10,30,60];
+choices('target',names,[1,2,3,4]);
+choices('layout',['Auto','Focus','Duo'],[0,1,2]);
+choices('font',['JetBrains','Adwaita',fonts[2]],[0,1,2]);
+choices('clock',['12-hour','24-hour'],[12,24]);
+const modes = ['Static','Rotate views','Rotate workspaces'];
+modes.forEach((name,i)=>$('mode').add(new Option(name,i)));
+for (const seconds of intervals) $('interval').add(new Option(seconds+'s',seconds));
+for (const seconds of periods) $('rotation').add(new Option(seconds+'s',seconds));
+choices('advance',['Keep selected view','Advance on each visit'],[0,1]);
+const buttons = names.map((_,i) => {
+  const button = workspaceButton(i);
+  button.onclick = () => send('view',{workspace:i+1});
+  $('numbers').append(button);
+  return button;
+});
+let state, page = 'loading', dragging = false;
+const within = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
+function validStatus(s) {
+  const four = (list,test) => Array.isArray(list) && list.length === names.length && list.every(test);
+  return /^[a-f0-9]{30}$/i.test(s.colors) && within(s.workspace,1,4) && within(s.available,1,15) &&
+    four(s.layouts,n=>within(n,0,2)) && four(s.intervals,n=>n === 0 || intervals.includes(n)) &&
+    four(s.resumeIntervals,n=>intervals.includes(n)) && within(s.mode,0,2) &&
+    periods.includes(s.workspaceSeconds) && s.rotation === (s.mode === 2 ? s.workspaceSeconds : 0) &&
+    within(s.viewToken,1,2147483647) &&
+    four(s.visible,(n,i)=>within(n,1,(1<<kinds[i].length)-1)) &&
+    within(s.viewCount,1,128) && within(s.viewIndex,1,s.viewCount) &&
+    within(s.viewKind,0,kinds[s.workspace-1].length-1) && typeof s.duo === 'boolean' &&
+    typeof s.power === 'boolean' && typeof s.setup === 'boolean' && typeof s.preview === 'boolean' &&
+    typeof s.locked === 'boolean' && typeof s.lockFollow === 'boolean' && typeof s.saveFailed === 'boolean' &&
+    (s.session === undefined || typeof s.session === 'boolean') && !(s.session && s.setup);
+}
+
+function unavailable(s,i) {
+  if (s.available & (1<<i)) return '';
+  if (!s.desktop) return 'Pair Omarchy to share data.';
+  if (s.locked) return 'Unlock Omarchy to resume sharing.';
+  return ['','Check Agents sharing and account data.','Check System sharing and visible readings.',
+    'Check Weather sharing and city.'][i];
+}
+
+// Queue only changed fields. A poll can refresh the rest, and edits during
+// a save build on the outgoing values until the display confirms them.
+const edits = new Map();
+let settingsTarget, editing, saveTimer;
+function workspace(i) {
+  if (pending?.prefs?.target === i+1) return pending.prefs;
+  return {target:i+1,layout:state.layouts[i],interval:state.intervals[i],visible:state.visible[i]};
+}
+function discardEdits() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  edits.clear();
+}
+function flushEdits() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (pending && !pending.reading) return; // Continue after this write.
+  for (const [i,changes] of edits) {
+    edits.delete(i);
+    const base = workspace(i);
+    if (Object.keys(changes).some(key=>changes[key] !== base[key])) {
+      send('viewPrefs',{...base,...changes},true);
+      return;
+    }
+  }
+}
+function changeWorkspace(key,value) {
+  if (page !== 'settings' || state.pairing || state.locked || state.setup) return;
+  const base = workspace(editing);
+  const changes = edits.get(editing) || {};
+  if ((changes[key] ?? base[key]) === value) return;
+  if (base[key] === value) delete changes[key];
+  else changes[key] = value;
+  if (Object.keys(changes).length) edits.set(editing,changes);
+  else edits.delete(editing);
+  clearTimeout(saveTimer);
+  saveTimer = edits.size ? setTimeout(flushEdits,300) : null;
+  message('');
+  updateEditor();
+}
+function updateEditor() {
+  const {layout,interval,visible} = {...workspace(editing),...edits.get(editing)};
+  $('layout').value = layout;
+  selected('target',editing);
+  selected('layout',layout);
+  const clockOnly = editing === 0 && layout === 1;
+  $('visit').hidden = clockOnly || state.mode !== 2;
+  selected('advance',Number(!!interval));
+  const pairing = !!state.pairing || state.locked;
+  const reason = unavailable(state,editing);
+  $('workspaceNote').textContent = state.locked ? 'Unlock Omarchy to edit workspaces.' : pairing ? 'Finish pairing before changing settings.' :
+    reason ? 'Unavailable. '+reason : '';
+  for (const button of [...groups.layout,...groups.advance]) button.disabled = pairing;
+  const autoClock = editing === 0 && layout === 0;
+  $('viewOptions').hidden = clockOnly;
+  $('choiceHint').textContent = autoClock ? 'Turn both off to show only the clock.' : 'Choose at least one.';
+  $('choices').querySelectorAll('input').forEach((box,i) => {
+    box.parentElement.hidden = autoClock && !i;
+    box.checked = !!(visible & (1<<i));
+    box.disabled = pairing || (!autoClock && visible === (1<<i));
+  });
+  $('layoutHint').textContent = [
+    ['Show limits or weather with the clock. Show the clock alone if neither is available.',
+     'Pair related readings for the same account when they fit.',
+     'Group CPU with memory and download with upload. Show single readings on their own.',
+     'Add today’s high and low when they fit. Keep the forecast separate.'][editing],
+    editing === 0 ? 'Focus shows only the clock. Use Auto or Duo for limits and weather.' :
+      'Focus shows one item at a time.',
+    'Duo shows two items together when possible.'
+  ][layout];
+}
+function selection() {
+  return [...$('choices').querySelectorAll('input')].reduce((mask,box,i)=>mask | (box.checked<<i),0);
+}
+function editWorkspace(target) {
+  editing = target-1;
+  $('shownLabel').textContent = 'Show in '+names[editing];
+  $('target').value = target;
+  $('choices').replaceChildren();
+  kinds[editing].forEach((name,i) => {
+    const label = document.createElement('label');
+    label.className = 'row';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.onchange = () => {
+      const visible = selection();
+      if (visible || (editing === 0 && +$('layout').value === 0)) changeWorkspace('visible',visible || 1);
+      else updateEditor();
+    };
+    const caption = document.createElement('span');
+    caption.append(name);
+    const small = document.createElement('small');
+    small.id = 'viewHint'+i;
+    small.textContent = viewHints[editing][i];
+    box.setAttribute('aria-label',name);
+    box.setAttribute('aria-describedby',small.id);
+    caption.append(small);
+    label.append(caption,box);
+    $('choices').append(label);
+  });
+  updateEditor();
+}
+$('configure').onclick = () => {
+  editWorkspace(settingsTarget);
+  show('settings');
+};
+$('target').onchange = e => editWorkspace(+e.target.value);
+$('layout').onchange = e => changeWorkspace('layout',+e.target.value);
+$('advance').onchange = e => changeWorkspace('interval',+e.target.value ? state.resumeIntervals[editing] : 0);
+function show(id) {
+  dismiss();
+  $('wifiForm').reset();
+  $('pairForm').reset();
+  message('');
+  if (page === 'remote') {
+    // Only navigation interrupts reads, not a poll reporting lost access.
+    if (state && id !== 'remote') stopReading();
+    clearPreview();
+  }
+  const back = {settings:'configure',device:'access',network:'change',display:'gear'}[page];
+  page = id;
+  for (const section of document.querySelectorAll('section')) section.hidden = section.id !== id;
+  $('saveFailed').hidden = !state?.saveFailed || state.setup;
+  $('retry').hidden = id !== 'reconnect';
+  $('gear').hidden = id !== 'remote';
+  $('power').hidden = id !== 'remote' || !!state?.pairing;
+  $('close').hidden = !state || state.setup || id === 'remote';
+  if (!state) {
+    discardEdits();
+    $('wifi').textContent = '';
+  }
+  subtitle();
+  schedule();
+  if (back && $(back).offsetWidth) {
+    // Leaving the editor can temporarily disable the entire fieldset.
+    if (pending?.prefs) pending.restore = $(back);
+    else $(back).focus();
+  } else window.scrollTo(0,0);
+}
+function subtitle() {
+  const title = {settings:'Workspaces',display:'Settings',device:'Device & access',network:state?.setup ? 'Set up Wi-Fi' : 'Change Wi-Fi',
+    pair:'Web remote',approval:'Approve in Omarchy',reconnect:'Reconnect'}[page];
+  feedback('connection',title || (!state?.power ? 'Display off' : state.session ? 'Temporary access' : 'Connected'));
+}
+function brightness(value) {
+  $('percent').value = value+'%';
+  $('level').style.setProperty('--value',(value-5)*100/95+'%');
+}
+// Urgent is used for small text as well as borders. Some theme reds work
+// on a meter but need more contrast here. Never alter the TV's palette.
+function urgentInk(color,bg) {
+  const rgb = hex => hex.match(/../g).map(pair=>parseInt(pair,16));
+  const luminance = channels => {
+    const [r,g,b] = channels.map(v => v/255).map(v => v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+    return .2126*r + .7152*g + .0722*b;
+  };
+  const base = luminance(rgb(bg)) + .05;
+  const target = base > .23 ? 0 : 255;
+  const original = rgb(color);
+  for (let step=0; step<=32; step++) {
+    const ink = original.map(v=>Math.round(v+(target-v)*step/32));
+    const ratio = (luminance(ink)+.05)/base;
+    if (ratio>=4.5 || ratio<=1/4.5) return 'rgb('+ink.join(',')+')';
+  }
+}
+function networkName(s) {
+  const hex = s.ssidHex;
+  if (s.setup || s.session || typeof hex !== 'string' || !within(hex.length,2,64) || hex.length % 2 || /[^0-9a-f]/.test(hex)) return '';
+  try {
+    const bytes = Uint8Array.from(hex.match(/../g),pair=>parseInt(pair,16));
+    const name = new TextDecoder('utf-8',{fatal:true}).decode(bytes).replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu,'');
+    return name.trim() ? name : '';
+  } catch { return ''; }
+}
+function render(s) {
+  const colors = s.colors.toLowerCase();
+  const theme = themeFor(colors);
+  const style = document.documentElement.style;
+  const [bg,fg,,accent,urgent] = (palettes[theme] || colors).match(/.{6}/g);
+  // Synced custom colors may work on the TV but leave controls unreadable.
+  const luma = hex => {
+    const [r,g,b] = hex.match(/../g).map(pair=>parseInt(pair,16));
+    return .299*r + .587*g + .114*b;
+  };
+  const base = luma(bg), contrast = base > 135 ? '000000' : 'ffffff';
+  style.colorScheme = base > 135 ? 'light' : 'dark';
+  style.setProperty('--bg','#'+bg);
+  style.setProperty('--urgent',urgentInk(urgent,bg));
+  for (const [name,color] of Object.entries({fg,accent})) {
+    style.setProperty('--'+name,'#'+(Math.abs(base-luma(color)) < 75 ? contrast : color));
+  }
+  subtitle();
+  $('saveFailed').hidden = !s.saveFailed || s.setup;
+  $('lockFollow').setAttribute('aria-pressed',s.lockFollow);
+  $('activeLock').textContent = s.lockFollow ? 'Blank the display when Omarchy locks.' : 'Keep running when Omarchy locks.';
+  const paused = s.locked || !!s.pairing;
+  $('configure').hidden = paused;
+  $('home').hidden = !s.power && !s.pairing;
+  $('power').hidden = page !== 'remote' || !!s.pairing;
+  $('home').classList.toggle('paused',paused || disconnected);
+  $('power').setAttribute('aria-checked',s.power);
+  if (page === 'settings') updateEditor();
+  if (page === 'remote') {
+    // Keep controls aligned with the last painted frame until its replacement arrives.
+    if (!shown) renderNavigation(s);
+    const missing = names.filter((_,i)=>!(s.available & (1<<i)));
+    $('unavailable').textContent = missing.length ? 'Unavailable: '+missing.join(', ')+'. '+
+      (missing.length === 1 || !s.desktop || s.locked ? unavailable(s,names.indexOf(missing[0])) :
+        'Check sharing in the Omarchy TV panel.') : '';
+  }
+  $('permission').textContent = s.preview ? 'Allowed' : 'Off';
+  if (!dragging) {
+    $('level').value = s.brightness;
+    brightness(s.brightness);
+  }
+  $('followTheme').setAttribute('aria-pressed',s.follow);
+  $('followFont').setAttribute('aria-pressed',s.fontOverride === -1);
+  $('followClock').setAttribute('aria-pressed',s.clock === 0);
+  $('themeName').textContent = theme || 'Custom';
+  $('activeTheme').textContent = s.follow ? $('themeName').textContent : 'Choose a display theme.';
+  $('activeFont').textContent = s.fontOverride === -1 ? fonts[s.font] : 'Choose a display font.';
+  $('activeClock').textContent = s.clock === 0 ? (s.hour12 ? '12-hour' : '24-hour') : 'Choose a clock format.';
+  $('themePicker').hidden = $('theme').hidden = s.follow;
+  $('fontOptions').hidden = s.fontOverride === -1;
+  $('clockOptions').hidden = s.clock === 0;
+  selected('font',s.fontOverride);
+  selected('clock',[12,24].indexOf(s.clock));
+  if (document.activeElement !== $('theme')) $('theme').value = theme ? palettes[theme] : 'keep';
+  $('font').value = s.fontOverride;
+  $('clock').value = s.clock;
+  $('clockMissing').hidden = s.clockSet;
+  $('ip').textContent = s.ip;
+  $('firmware').textContent = s.firmware;
+  $('wifi').textContent = networkName(s) || (s.wifiSaved ? 'Saved' : 'Not saved');
+  $('desktop').textContent = s.desktop ? 'Paired' : 'Not paired';
+  $('change').hidden = $('restart').hidden = !!s.session;
+  $('sessionNote').hidden = !s.session;
+  $('logout').textContent = s.session ? 'Sign out' : 'Unpair this browser…';
+  $('logout').classList.toggle('urgent',!s.session);
+  $('connectWifi').classList.toggle('urgent',!s.setup && s.wifiSaved);
+  $('connectWifi').textContent = !s.setup && s.wifiSaved ? 'Replace saved Wi-Fi' : 'Connect display';
+}
+function feedback(id,text,error=false) {
+  $(id).classList.toggle('urgent',error);
+  $(id).textContent = text;
+}
+let keepError = false;
+function message(text,error=false) {
+  keepError = false;
+  feedback('message',text,error);
+  if (error && !dialog.open) $('message').scrollIntoView({block:'nearest'});
+}
+function saveFailure(status) {
+  message('Workspace settings could not be saved. '+(status === 429 ? 'Wait before trying again.' :
+    !status ? 'Check your Wi-Fi and try again.' : 'Check the display and try again.'),true);
+  keepError = true; // Keep the failure visible across status polls, including on resume.
+}
+function offerDesktop(available) {
+  $('desktopSignIn').hidden = !available;
+  $('pairIntro').hidden = available;
+}
+function unpaired(text,error=false) {
+  state = null;
+  offerDesktop(false);
+  show('pair');
+  message(text,error);
+}
+function reconnect(text,error=false) {
+  state = null;
+  show('reconnect');
+  feedback('result',text,error);
+}
+
+// The TV can rotate between the status request, frame capture and a tap.
+let shown, menu, choosing;
+const picker = $('viewSelect');
+function currentView(s=state) {
+  return choosing || shown || {target:s.workspace,page:s.viewIndex,viewToken:s.viewToken};
+}
+function renderNavigation(s) {
+  // Keep the frame, menu and command target together while a native select is in use.
+  if (choosing) return;
+  const {target,viewToken,page:index} = currentView(s);
+  const w = target-1;
+  $('mode').value = s.mode;
+  $('modeName').textContent = modes[s.mode];
+  $('mode').options[1].disabled = s.viewCount < 2;
+  $('mode').options[2].disabled = s.available === 1;
+  $('duration').hidden = !s.mode;
+  $('interval').hidden = s.mode !== 1;
+  $('rotation').hidden = s.mode !== 2;
+  $('interval').value = s.resumeIntervals[w];
+  $('rotation').value = s.workspaceSeconds;
+  $('seconds').textContent = (s.mode === 1 ? s.resumeIntervals[w] : s.workspaceSeconds)+'s';
+  $('mode').disabled = $('interval').disabled = $('rotation').disabled = !!s.pairing;
+  buttons.forEach((b,i) => {
+    b.disabled = !!s.pairing || !(s.available & (1<<i));
+    b.setAttribute('aria-pressed',target === i+1);
+  });
+  const count = s.viewCount;
+  $('views').hidden = !s.power || s.locked || !!s.pairing;
+  if ($('views').hidden) return forgetMenu();
+  // A rotation can land between the status and the frame. Reserve the
+  // same row, but don't offer choices from a different workspace.
+  if (target !== s.workspace || viewToken !== s.viewToken || index > count) {
+    forgetMenu();
+    picker.hidden = $('viewPrev').hidden = $('viewNext').hidden = true;
+    $('viewTitle').textContent = 'View '+index;
+    return;
+  }
+  if (menu?.target !== target || menu.viewToken !== viewToken || menu.count !== count) {
+    menu = {target,viewToken,count,titles:[]};
+    picker.replaceChildren();
+    for (let i=1;i<=count;i++) picker.add(new Option('View '+i,i));
+  }
+  menu.titles.forEach((title,i)=>{
+    const text = (i+1)+'. '+title;
+    if (picker.options[i].text !== text) picker.options[i].text = text;
+  });
+  picker.value = index;
+  picker.hidden = $('viewPrev').hidden = $('viewNext').hidden = count === 1;
+  const kind = s.duo && w === 2 && s.viewKind === 0 ? 'CPU + Memory' : kinds[w][s.viewKind];
+  $('viewTitle').textContent = menu.titles[index-1] || (index === s.viewIndex ? kind : 'View '+index);
+}
+function forgetMenu() {
+  menu = null;
+  if (choosing) {
+    choosing = null;
+    document.activeElement.blur();
+  }
+  picker.replaceChildren();
+  $('viewTitle').textContent = '';
+}
+function clearPreview(title = 'Updating preview…',hint = '',symbol = 'tv',error = false) {
+  if (shown || suspended || page !== 'remote' || !state?.power || state.locked || state.pairing) forgetMenu();
+  shown = null;
+  $('screen').classList.toggle('compact',error || !allowed(state));
+  const canvas = $('preview');
+  if (!canvas.hidden) {
+    canvas.getContext('2d').clearRect(0,0,240,240);
+    canvas.hidden = true;
+  }
+  $('placeholder').hidden = false;
+  icon($('previewIcon'),symbol);
+  feedback('previewTitle',title,error);
+  $('previewHint').textContent = hint;
+}
+function allowed(s) {
+  return s?.preview && s.power && !s.locked && !s.setup && (s.pairing === 0 || s.pairing === false);
+}
+function previewStatus(s) {
+  if (s.locked) clearPreview('Omarchy locked','Unlock Omarchy to wake the display.','lock');
+  else if (s.pairing || s.setup) clearPreview('Preview paused','Hidden during setup and pairing.','lock');
+  else if (!s.power) clearPreview();
+  else if (!allowed(s)) clearPreview('Preview off',s.session ? 'Allow preview for this session in the Omarchy TV panel.' :
+    'In the Omarchy TV panel, open Settings → Web remote → Screen preview.','lock');
+  else if ($('preview').hidden) clearPreview();
+}
+
+// Frames may arrive without Content-Length and triples can straddle chunks.
+// Decode into fixed storage; never present a partial or malformed frame.
+async function decodeFrame(response) {
+  const size = 240, limit = size*size*3;
+  const length = response.headers.get('Content-Length');
+  if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/octet-stream' ||
+      (length !== null && (!/^\d+$/.test(length) || +length > limit || +length%3))) throw Error();
+  const reader = response.body.getReader();
+  const image = new ImageData(size,size);
+  const rgba = image.data;
+  let bytes = 0, pos = 0, run, high;
+  while (true) {
+    const {value,done} = await reader.read();
+    if (done) break;
+    if (bytes + value.length > limit) throw Error();
+    for (const byte of value) {
+      switch (bytes++ % 3) {
+        case 0:
+          run = byte;
+          if (!run || pos + run > size*size || pos%size + run > size) throw Error();
+          break;
+        case 1:
+          high = byte;
+          break;
+        case 2: {
+          const rgb = (high<<8) | byte;
+          const r = (rgb>>11)*255/31, g = ((rgb>>5)&63)*255/63, b = (rgb&31)*255/31;
+          for (let i=0; i<run; i++) {
+            const p = pos++ * 4;
+            rgba[p] = r;
+            rgba[p+1] = g;
+            rgba[p+2] = b;
+            rgba[p+3] = 255;
+          }
+        }
+      }
+    }
+  }
+  if (bytes%3 || pos !== size*size || (length !== null && bytes !== +length)) throw Error();
+  return image;
+}
+
+// Only poll while visible. A control can supersede a poll, never another write.
+let poll, pending, suspended = document.hidden, disconnected = false;
+function connectionLost() {
+  dismiss();
+  disconnected = true;
+  $('home').classList.add('paused');
+  $('controls').disabled = true;
+  $('retry').hidden = false;
+  feedback('connection','Connection lost',true);
+}
+function stopReading() {
+  clearTimeout(poll);
+  if (pending?.reading) {
+    pending.controller.abort();
+    pending = null;
+  }
+}
+function schedule() {
+  clearTimeout(poll);
+  const waiting = page === 'approval';
+  if ((!state && !waiting) || suspended || pending) return;
+  const seconds = waiting ? 2 : page !== 'remote' ? 15 : allowed(state) ? 3 : 5;
+  poll = setTimeout(() => send('hello'),seconds*1000);
+}
+async function send(op, values = {}, autosave = false) {
+  const frame = op === 'preview';
+  const info = op === 'info';
+  const titles = op === 'titles';
+  const reading = op === 'hello' || frame || info || titles;
+  const network = op === 'network';
+  if (disconnected && !reading) return;
+  if (state?.session && (network || op === 'restart')) return;
+  const prefs = op === 'viewPrefs';
+  if (prefs && (!state || state.setup || state.pairing)) return;
+  if ((!autosave && (suspended || document.hidden)) || ((frame || titles) && (page !== 'remote' || !allowed(state)))) return;
+  if (pending) {
+    if (reading || !pending.reading) return;
+    pending.controller.abort();
+  }
+  clearTimeout(poll);
+  const controller = new AbortController();
+  const request = pending = {controller,reading,prefs:prefs ? values : null};
+  const timeout = setTimeout(() => controller.abort(),network ? 20000 : 6000);
+  // Disabling a fieldset blurs its keyboard target. Restore buttons and the
+  // slider after writes, but don't reopen a selection frozen for rotation.
+  if (!reading && !prefs && document.activeElement?.matches('button,input[type=range]'))
+    request.restore = document.activeElement;
+  $('controls').disabled = disconnected || (!reading && !(prefs && page === 'settings'));
+  if (!reading) message(network ? 'Sending Wi-Fi settings…' : '');
+  if (page === 'loading') {
+    feedback('connection','Web remote');
+    feedback('connecting','Connecting to the display…');
+    message('');
+  }
+  if (op === 'view' && values.power === false) clearPreview();
+  let response, followUp;
+  try {
+    const options = {mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal};
+    if (info) {
+      response = await fetch('/api/v1/info',{...options,method:'GET'});
+      const data = response.ok ? await response.json() : null;
+      if (pending === request) offerDesktop(data?.continue === true);
+      return;
+    }
+    response = await fetch(op === 'pair' || op === 'continue' ? '/api/v1/pair' : '/api/v1/remote',{
+      ...options,method:'POST',keepalive:prefs,headers:{'Content-Type':'application/json','X-OmaVibeTV':'1'},
+      body:JSON.stringify({kind:'request',op,...values})
+    });
+    if (pending !== request) return;
+    if (response.status === 401) {
+      const waiting = page === 'approval';
+      unpaired(waiting ? 'Sign-in expired or was declined.' : state?.session ? 'Temporary access ended.' :
+        state ? 'This browser no longer has access. Pair again to reconnect.' : '',waiting || !!state);
+      followUp = 'info';
+      return;
+    }
+    if (response.status !== 200 && !(op === 'hello' && response.status === 202)) throw Error();
+    if (frame) {
+      const image = await decodeFrame(response);
+      if (pending !== request || suspended || document.hidden || page !== 'remote' || !allowed(state)) return;
+      const target = +response.headers.get('X-Workspace'), index = +response.headers.get('X-Page');
+      const viewToken = +response.headers.get('X-View-Token');
+      if (!within(target,1,4) || !within(index,1,128) || !within(viewToken,1,2147483647)) throw Error();
+      if (choosing) return;
+      $('preview').getContext('2d').putImageData(image,0,0);
+      shown = {target,page:index,viewToken};
+      renderNavigation(state);
+      followUp = 'titles';
+      $('preview').hidden = false;
+      $('placeholder').hidden = true;
+      return;
+    }
+    const status = await response.json();
+    if (pending !== request) return;
+    if (titles) {
+      if (!menu || menu.target !== values.target || menu.viewToken !== values.viewToken ||
+          values.start !== menu.titles.length+1) return;
+      const list = status.titles;
+      if (!Array.isArray(list) || !within(list.length,1,Math.min(12,menu.count-menu.titles.length)) ||
+          !list.every(t=>typeof t === 'string' && /^[ -~]{1,48}$/.test(t))) throw Error();
+      menu.titles.push(...list.map(t=>t.replaceAll(' - ',' · ')));
+      renderNavigation(state);
+      followUp = 'titles';
+      return;
+    }
+    if (op === 'continue' || response.status === 202) {
+      if (!Number.isInteger(status.request) || status.request < 100000 || status.request > 999999) throw Error();
+      if (page !== 'approval' || $('requestNumber').textContent !== String(status.request)) {
+        state = null;
+        show('approval');
+        $('requestNumber').textContent = status.request;
+      }
+      $('retry').hidden = true;
+      message('');
+      return;
+    }
+    if (op === 'revoke') {
+      unpaired(page === 'approval' ? 'Sign-in cancelled.' : state?.session ? 'Signed out.' : 'This browser has been unpaired.');
+      followUp = 'info';
+      return;
+    }
+    if (network) {
+      reconnect('Wi-Fi settings sent. The connection may drop while the TV switches networks.');
+      return;
+    }
+    if (!validStatus(status)) throw Error();
+    const first = !state || state.setup !== status.setup || !!state.session !== !!status.session;
+    if (first) clearPreview();
+    if (first || status.pairing) discardEdits();
+    state = status;
+    disconnected = false;
+    if (first) show(status.setup ? 'network' : 'remote');
+    if (prefs) {
+      const i = values.target-1;
+      if (status.layouts[i] !== values.layout || status.intervals[i] !== values.interval ||
+          status.visible[i] !== values.visible) throw Error();
+    }
+    if (page === 'remote') {
+      previewStatus(status);
+      if (allowed(status) && !choosing) followUp = 'preview';
+    }
+    render(status);
+    if (!keepError && (!reading || !$('retry').hidden || page !== 'settings')) {
+      message(prefs && !autosave ? 'Workspace settings saved.' : '');
+    }
+    $('retry').hidden = true;
+    if (op === 'restart') {
+      message('Restarting…');
+      $('retry').hidden = false;
+      return;
+    }
+  } catch {
+    controller.abort();
+    if (pending !== request) return;
+    request.prefs = null;
+    const saveFailed = prefs || edits.size;
+    discardEdits();
+    if (info) return; // Discovery is optional; pairing by code still works.
+    const limited = response?.status === 429;
+    if (op === 'continue' && (limited || response?.status === 403)) {
+      message(limited ? 'Sign-in is busy. Try again shortly.' : 'Omarchy sign-in unavailable. Check the TV panel and try again.',true);
+      return;
+    }
+    if (network && (!response || response.ok)) {
+      reconnect('Connection lost. Could not confirm the Wi-Fi change.',true);
+      return;
+    }
+    clearPreview('Preview unavailable','Check the connection and preview permission.','tv',true);
+    if (state) render(state);
+    if (page === 'loading') {
+      feedback('connecting','');
+      feedback('connection','Not connected',true);
+    } else if (!response && state) connectionLost();
+    if (limited || !response || reading || values.viewStep) $('retry').hidden = page === 'pair';
+    if ((frame || titles) && !limited && response) return;
+    if (op === 'view' && (values.target || values.workspace) && [400,409].includes(response?.status)) {
+      followUp = 'hello';
+      message('View unavailable. Check the current workspace and try again.',true);
+      keepError = true;
+      return;
+    }
+    if (saveFailed) return saveFailure(response?.status);
+    message(limited ? (op === 'pair' ? 'Too many attempts. A new code is required.' : 'Too many requests. Wait before trying again.') :
+      !response ? 'Cannot reach the display. Check your Wi-Fi.' :
+      op === 'pair' && response.status === 403 ? 'Invalid or expired code. Check the Web remote panel or TV.' :
+      network ? 'Wi-Fi settings rejected. Check the network name and password.' :
+      'The display could not complete the request.',true);
+  } finally {
+    clearTimeout(timeout);
+    if (pending === request) {
+      pending = null;
+      if (!state) disconnected = false;
+      $('controls').disabled = disconnected;
+      if (edits.size && !saveTimer) flushEdits();
+      if (pending?.prefs) pending.restore = request.restore;
+      else if (request.restore && document.activeElement === document.body)
+        request.restore.focus({preventScroll:!!$('message').textContent});
+      if (followUp === 'titles' && menu && menu.titles.length < menu.count && !choosing) {
+        send('titles',{target:menu.target,viewToken:menu.viewToken,start:menu.titles.length+1});
+      } else if (followUp && followUp !== 'titles') send(followUp);
+      else if (response?.status !== 429) schedule();
+    }
+  }
+}
+
+for (const el of document.querySelectorAll('[data-tab]')) {
+  el.onclick = () => {
+    const id = el.id==='close' && page==='network' ? 'device' :
+      el.id==='close' && (page==='device' || page==='settings') ? 'display' : el.dataset.tab;
+    if (page === id) return;
+    if (page === 'remote') settingsTarget = currentView().target;
+    if (page === 'settings') flushEdits();
+    show(id);
+    if (pending?.prefs) $('controls').disabled = true;
+    else if (id === 'remote') send('hello');
+  };
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && !dialog.open && !$('close').hidden) $('close').click();
+});
+$('mode').onchange = e => send('view',{...currentView(),mode:+e.target.value});
+$('interval').onchange = e => send('view',{...currentView(),mode:1,seconds:+e.target.value});
+$('rotation').onchange = e => send('view',{...currentView(),mode:2,seconds:+e.target.value});
+$('retry').onclick = () => send('hello');
+$('power').onclick = () => send('view',{power:!state.power});
+$('lockFollow').onclick = () => send('preferences',{lockFollow:!state.lockFollow});
+function browse(direction) {
+  const view = currentView();
+  if (menu && menu.target === view.target && menu.viewToken === view.viewToken)
+    return send('view',{...view,page:1+(view.page-1+menu.count+direction)%menu.count});
+}
+$('viewPrev').onclick = () => browse(-1);
+$('viewNext').onclick = () => browse(1);
+picker.onchange = () => {
+  if (menu) return send('view',{target:menu.target,viewToken:menu.viewToken,page:+picker.value});
+};
+for (const select of [picker,$('mode'),$('interval'),$('rotation')]) {
+  select.onfocus = () => { choosing = currentView(); };
+  select.onblur = () => {
+    if (!choosing) return;
+    choosing = null;
+    renderNavigation(state);
+  };
+}
+$('level').oninput = e => {
+  dragging = true;
+  brightness(+e.target.value);
+};
+$('level').onchange = e => {
+  dragging = false;
+  send('brightness',{percent:+e.target.value});
+};
+$('level').onblur = () => { dragging = false; };
+$('followTheme').onclick = () => send('preferences',{follow:!state.follow});
+$('followFont').onclick = () => send('preferences',{fontOverride:state.fontOverride === -1 ? state.font : -1});
+$('followClock').onclick = () => send('preferences',{clock:state.clock ? 0 : state.hour12 ? 12 : 24});
+$('theme').onchange = e => send('preferences',{follow:false,colors:e.target.value});
+$('font').onchange = e => send('preferences',{fontOverride:+e.target.value});
+$('clock').onchange = e => send('preferences',{clock:+e.target.value});
+$('continue').onclick = () => send('continue');
+$('cancelRequest').onclick = () => send('revoke',{client:'session'});
+$('pairForm').onsubmit = e => {
+  e.preventDefault();
+  const code = $('code').value;
+  e.target.reset();
+  send('pair',{client:'phone',code});
+};
+const dialog = $('dialog');
+function dismiss() {
+  $('accept').onclick = null;
+  if (dialog.open) dialog.close();
+}
+function centerDialog() {
+  // On tall screens the panel can end well above the viewport's center.
+  if (!dialog.open) return;
+  const {top,bottom} = $('controls').getBoundingClientRect();
+  dialog.style.bottom = Math.max(0,innerHeight-bottom-Math.max(0,top))+'px';
+}
+window.addEventListener('resize',centerDialog);
+dialog.onkeydown = e => {
+  if (!e.altKey && !e.ctrlKey && !e.metaKey && ['Tab','ArrowLeft','ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    (document.activeElement === $('cancel') ? $('accept') : $('cancel')).focus();
+  }
+};
+function ask(question,action,accept) {
+  $('question').textContent = question;
+  $('accept').textContent = action;
+  $('accept').onclick = () => {
+    dismiss();
+    accept();
+  };
+  dialog.showModal();
+  centerDialog();
+}
+$('cancel').onclick = dialog.oncancel = dismiss;
+$('logout').onclick = () => {
+  if (state.session) return send('revoke',{client:'session'});
+  ask('Unpair this browser? A new code will be required to regain access.', 'Unpair', () => send('revoke',{client:'phone'}));
+};
+$('restart').onclick = () => ask('Restart the display?', 'Restart', () => send('restart',{confirmed:true}));
+$('change').onclick = () => show('network');
+function hex(input) {
+  const bytes = new TextEncoder().encode(input.value);
+  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
+$('wifiForm').onsubmit = e => {
+  e.preventDefault();
+  const ssid = hex($('ssid')), key = hex($('key'));
+  if (!ssid || ssid.length > 64) return message('Network name must be 1–32 UTF-8 bytes.',true);
+  if (key.length < 16 || key.length > 126) return message('Password must be 8–63 UTF-8 bytes.',true);
+  message('');
+  ask('Send the Wi-Fi name and password to OmaVibeTV over unencrypted HTTP? Only continue on a trusted network.', 'Send', () => {
+    e.target.reset();
+    send('network',{ssid,key,tz:-new Date().getTimezoneOffset()});
+  });
+};
+function pause() {
+  dismiss();
+  suspended = true;
+  stopReading();
+  flushEdits();
+  clearPreview();
+}
+function resume() {
+  if (!suspended || document.hidden) return;
+  suspended = false;
+  if (page === 'pair') send('info');
+  else if (state || page === 'loading' || page === 'approval') send('hello');
+}
+window.addEventListener('pagehide',() => {
+  pause();
+  $('wifiForm').reset();
+  $('pairForm').reset();
+});
+window.addEventListener('pageshow',resume);
+window.addEventListener('offline',() => {
+  if (page === 'loading') return; // Let the first hello time out and offer Retry.
+  stopReading();
+  if (edits.size) {
+    discardEdits();
+    if (page === 'settings') updateEditor();
+    saveFailure();
+  }
+  clearPreview('Offline','Check your Wi-Fi.','wifi',true);
+  if (page === 'remote' && state) renderNavigation(state);
+  if (state) connectionLost();
+  schedule();
+});
+document.addEventListener('visibilitychange',() => document.hidden ? pause() : resume());
+send('hello');
+</script>
+</body>
+</html>

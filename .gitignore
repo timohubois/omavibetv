@@ -1,0 +1,19 @@
+# Local builds
+/build/
+**/build/
+**/.pio/
+
+# Device data and firmware artifacts
+/backups/
+*.ovb
+omavibetv-stock-*.zip
+mini-classic.json
+mini-cl-1-410a37.json
+mini.gif
+*.bin
+# The native Omarchy checkout ships only this verified custom image.
+!/plugin/omavibetv.bin
+*.bin.gz
+*.dump
+*.elf
+*.map

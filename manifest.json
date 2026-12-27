@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "omavibetv",
+  "name": "OmaVibeTV",
+  "version": "1.0.0",
+  "author": "Timo Hubois",
+  "license": "MIT",
+  "description": "Turn a VibeTV into a Wi-Fi desk display for Omarchy. Switch between the clock, agent usage, system stats and weather from the bar.",
+  "kinds": ["bar-widget", "service"],
+  "entryPoints": {
+    "barWidget": "plugin/BarWidget.qml",
+    "service": "plugin/Service.qml"
+  },
+  "barWidget": {
+    "displayName": "OmaVibeTV",
+    "description": "Control your VibeTV and switch workspaces",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

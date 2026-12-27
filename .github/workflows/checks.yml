@@ -1,0 +1,75 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    # The firmware generator expects the font paths provided by Arch packages.
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --needed --noconfirm git cmake ninja diffutils jq python uv \
+            libnm libpng nlohmann-json ttf-jetbrains-mono-nerd adwaita-fonts ttf-liberation
+          useradd -m builder
+          # The vault test needs a machine ID, even in a disposable container.
+          grep -qsE '^[0-9a-f]{32}$' /etc/machine-id || tr -d - </proc/sys/kernel/random/uuid >/etc/machine-id
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: espressif/esp-serial-flasher
+          ref: 63a700edcd1e25f8d77f34b7d62529652fcdeaee # v2.2.0
+          path: build/deps/flasher
+          persist-credentials: false
+
+      - name: Check source archive and reproducibility
+        run: |
+          install -d -o builder build firmware/.pio
+          runuser -u builder -- bash tests/source/run.sh
+          runuser -u builder -- bash tests/plugin/updates.sh
+
+      - name: Build ESP8266 firmware and run host regressions
+        run: runuser -u builder -- bash firmware/check.sh
+
+      - name: Build and stage the installer with USB recovery
+        run: |
+          runuser -u builder -- cmake -S helper -B build/install -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DFLASHER_DIR="$PWD/build/deps/flasher" -DOMAVIBETV_TESTS=ON \
+            -DOMAVIBETV_USB_RESTORE=ON -DOMAVIBETV_USB_INSTALL=ON
+          runuser -u builder -- cmake --build build/install --parallel 2
+          runuser -u builder -- cmake --install build/install --prefix "$PWD/build/stage"
+
+      - name: Check native Omarchy checkout
+        run: |
+          set -eu
+          runtime=plugin
+          cmp manifest.json build/stage/manifest.json
+          diff -r --exclude=omavibetv-helper plugin build/stage/plugin
+          test -x "$runtime/omavibetv-helper"
+          echo "79a46574c632923600ea2574788231ca493b76358b6aed469cf8b3b0ff4b3202  $runtime/omavibetv-helper" | sha256sum -c -
+          pin=$(sha256sum "$runtime/omavibetv.bin" | cut -d' ' -f1)
+          grep -aFq "$pin" "$runtime/omavibetv-helper"
+          grep -Fxq "const omaSha256 = '$pin'" "$runtime/Protocol.js"
+
+      - name: Run hardware-free helper tests and replay loopback traffic through the firmware parser
+        run: |
+          runuser -u builder -- ctest --test-dir build/install --no-tests=error --output-on-failure
+          runuser -u builder -- python -B helper/tests/network.py build/install/simulated-helper build/firmware/test
+
+      - name: Reject a changed firmware image before packaging
+        run: |
+          # Change the build input too, so comparing staged bytes to it is not enough.
+          printf x >> firmware/.pio/build/smalltv/firmware.bin
+          if runuser -u builder -- bash tools/package-local.sh > /tmp/pack.log 2>&1; then
+            echo "Packaged an unapproved firmware image" >&2
+            exit 1
+          fi
+          grep -Fx 'Unapproved firmware image' /tmp/pack.log
