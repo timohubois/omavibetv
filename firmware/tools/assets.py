@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, features
 
 
 # Order is the persisted Font ID. UI symbols never depend on the text face.
@@ -20,9 +20,13 @@ FONTS = [
 CAPS = {12: (16, 15, 18), 16: (21, 21, 23), 24: (33, 32, 36), 40: (54, 54, 59)}
 
 
+def load_font(path, size):
+    return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.RAQM)
+
+
 def letters(chars, cap, width, height, baseline, scale):
     for face, size in zip(FONTS, CAPS[cap], strict=True):
-        font = ImageFont.truetype(face, size * scale)
+        font = load_font(face, size * scale)
         ref = '0' if cap >= 24 else 'H'
         ratio = cap * scale / -font.getbbox(ref, anchor='ls')[1]
         h = round(120 * scale * ratio)
@@ -56,7 +60,7 @@ weather = '\ue30d\ue302\ue33d\ue313\ue318\ue31a\ue31d\ue32b\ue32e\ue346'
 
 
 def symbols(chars, sizes, width):
-    font = ImageFont.truetype(FONTS[0], 160)
+    font = load_font(FONTS[0], 160)
     for char, size in zip(chars, sizes, strict=True):
         mask = Image.new('L', (400, 400))
         ImageDraw.Draw(mask).text((200, 200), char, 255, font=font, anchor='mm')
@@ -72,7 +76,7 @@ def icons(scale):
     # TV, active workspace, laptop, USB, offline, Wi-Fi, down/up, weather and fallback.
     yield from symbols('\U000f07f4󱓻󰌢󰕓󰤮󰤯󰤟󰤢󰤥󰤨󰁅󰁝' + weather + '󰚩',
                        [scale * s for s in ([16, 12] + [16] * 10 + [20] * (len(weather) + 1))], 24 * scale)
-    font = ImageFont.truetype(FONTS[0], 60)
+    font = load_font(FONTS[0], 60)
     for initials in marks.values():
         if initials is None:
             yield from symbols('\U000f061a', [20 * scale], 24 * scale)
@@ -127,6 +131,10 @@ from SCons.Script import COMMAND_LINE_TARGETS
 
 if any(t.startswith(('upload', 'erase', 'program')) for t in COMMAND_LINE_TARGETS):
     raise RuntimeError('Build only: generic flash operations bypass the device and recovery checks')
+
+# Pillow can silently fall back to BASIC, changing the glyphs and firmware checksum.
+if not features.check_feature('raqm'):
+    raise RuntimeError('Firmware assets require Pillow with RAQM support. On Arch, install fribidi and retry.')
 
 target = Path(env.subst('$BUILD_DIR')) / 'generated'
 firmware = Path(env.subst('$PROJECT_DIR'))
