@@ -42,7 +42,8 @@ unsigned number(const Json& value, unsigned max) {
 // Feed the same bounded requests through the same parser as the device.
 void apply(Views& views, const Json& frame, int64_t localMs = -1) {
     auto body = frame.dump();
-    StaticJsonDocument<JSON_OBJECT_SIZE(8)> doc;
+    // A weather request can include both weekday and night (nine fields).
+    StaticJsonDocument<JSON_OBJECT_SIZE(9)> doc;
     require(body.size() <= 255 && !deserializeJson(doc, body.data(), body.size()) &&
                 views.apply(doc.as<JsonObjectConst>(), localMs), invalid);
 }

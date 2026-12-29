@@ -853,6 +853,7 @@ ShellRoot {
       case 44:
         if (!panel.previewReady) return
         if (root.modeMenu().value !== "0" || root.timeMenu() || !root.viewMenu()) return Qt.quit()
+        if (Quickshell.env("TV_PREVIEW_HELPER") && !root.viewMenu().options.some(o => o.label === "Clock + Weather")) return Qt.quit()
         root.capture("overview")
         root.step = 75
         return
@@ -1044,7 +1045,8 @@ ShellRoot {
         return
       case 46:
         if (live.workspace !== 3 || !panel.previewReady) return
-        if (!Quickshell.env("TV_PREVIEW_HELPER") && root.viewMenu().currentLabel() !== strings.t("numberedView").arg("1")) return Qt.quit()
+        const label = Quickshell.env("TV_PREVIEW_HELPER") ? "CPU + Memory" : strings.t("numberedView").arg("1")
+        if (root.viewMenu().currentLabel() !== label) return Qt.quit()
         root.capture("system")
         root.step = 76
         return
@@ -1055,6 +1057,7 @@ ShellRoot {
       case 47:
         if (live.workspace !== 4 || !panel.previewReady) return
         if (root.viewMenu() || root.stepView("nextView") || root.shows(panel, "1 of 1")) return Qt.quit()
+        if (Quickshell.env("TV_PREVIEW_HELPER") && !root.shows(panel, "Current weather")) return Qt.quit()
         if (root.modeMenu().mapToItem(panel,0,0).y !== root.modeY) return Qt.quit()
         root.capture("weather")
         root.step = 5
