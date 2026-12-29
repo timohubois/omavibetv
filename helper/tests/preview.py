@@ -58,14 +58,22 @@ def render(**changes):
 overview, agents, stats, forecast = [render(workspace=i) for i in range(1, 5)]
 assert len({overview, agents, stats, forecast}) == 4
 for code in (0, 1, 2, 3, 45, 48, 51, 65, 71, 95, 98):
-    day = dict(weather, code=code, night=False)
+    # Current firmware acknowledges both forecast metadata fields together.
+    day = dict(weather, code=code, weekday=4, night=False)
     night = dict(day, night=True)
     for workspace in (1, 4):
         options = dict(workspace=workspace, agents=[])
         assert (render(**options, weather=day) != render(**options, weather=night)) == (code in (0, 1, 2, 45, 48))
     assert render(workspace=4, viewIndex=2, weather=day) == render(workspace=4, viewIndex=2, weather=night)
-assert render(workspace=4, viewIndex=2, weather=dict(weather, weekday=4)) != render(
-    workspace=4, viewIndex=2, weather=dict(weather, weekday=5))
+full_weather = dict(weather, weekday=4, night=True)
+assert render(workspace=4, viewIndex=2, weather=full_weather) != render(
+    workspace=4, viewIndex=2, weather=dict(full_weather, weekday=5))
+run(payload(weather=full_weather, viewCount=3),
+    titles=["Cursor - Monthly", "Sample - Session", "Clock + Weather"])
+run(payload(workspace=3, weather=full_weather, viewCount=2), titles=["CPU + Memory", "Download"])
+run(payload(workspace=4, weather=full_weather, viewCount=2), titles=["Current weather", "Forecast"])
+run(payload(weather=dict(full_weather, extra=True)), error="invalid_preview")
+run(payload(weather=dict(full_weather, night=1)), error="invalid_preview")
 assert run(payload(workspace=1, viewCount=4, viewIndex=4),
            titles=["Cursor - Monthly", "Sample - Session", "Clock + Weather", "Clock"]) == render(layouts=[1,0,0,0])
 run(payload(workspace=3, viewCount=2), titles=["CPU + Memory", "Download"])

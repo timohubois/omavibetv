@@ -227,7 +227,8 @@ if action in bits:
             save_state()
             error('data_unavailable')
         place = json.loads(pin.read_text())['name'] if pin.exists() else 'Detected'
-        extra['frame'] = dict(kind='request',op=action,place=place,unit='C',now=4,code=2,forecast='1,6,2,-2,3,61,0,4,0')
+        extra['frame'] = dict(kind='request', op=action, place=place, unit='C', now=4, code=2,
+                              forecast='1,6,2,-2,3,61,0,4,0', weekday=4, night=True)
     state['available'] |= bits[action]
 elif action.startswith('{'):
     payload = json.loads(action)

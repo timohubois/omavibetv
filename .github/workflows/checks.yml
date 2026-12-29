@@ -61,7 +61,7 @@ jobs:
           cmp "$runtime/omavibetv-helper" build/install/omavibetv-helper
           diff -r "$runtime" build/stage/plugin
           test -x "$runtime/omavibetv-helper"
-          echo "79a46574c632923600ea2574788231ca493b76358b6aed469cf8b3b0ff4b3202  $runtime/omavibetv-helper" | sha256sum -c -
+          echo "3021480595937e4742108889a058cf68e1d47fa2b6927fc52bca6b21c725093e  $runtime/omavibetv-helper" | sha256sum -c -
           pin=$(sha256sum "$runtime/omavibetv.bin" | cut -d' ' -f1)
           grep -aFq "$pin" "$runtime/omavibetv-helper"
           grep -Fxq "const omaSha256 = '$pin'" "$runtime/Protocol.js"
