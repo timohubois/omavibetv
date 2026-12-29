@@ -8,12 +8,13 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    # The firmware generator expects the font paths provided by Arch packages.
-    container: archlinux:base-devel
+    # Keep the Arch base-devel image and package snapshot in sync with the shipped helper.
+    container: archlinux:base-devel@sha256:754e5935939a70ad97ee24578ecab61bd0d04575d9d6ad0a4063bda57c825d36
     timeout-minutes: 30
     steps:
       - name: Install build dependencies
         run: |
+          printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/12/27/$repo/os/$arch' > /etc/pacman.d/mirrorlist
           # Without FriBidi, Pillow silently switches text layout and changes the firmware glyphs.
           pacman -Syu --needed --noconfirm git cmake ninja diffutils jq python uv tzdata \
             libnm libpng nlohmann-json fribidi ttf-jetbrains-mono-nerd adwaita-fonts ttf-liberation
@@ -51,12 +52,14 @@ jobs:
           runuser -u builder -- cmake --build build/install --parallel 2
           runuser -u builder -- cmake --install build/install --prefix "$PWD/build/stage"
 
-      - name: Check native Omarchy checkout
+      - name: Verify the bundled helper and firmware against the source build
         run: |
           set -eu
           runtime=plugin
           cmp manifest.json build/stage/manifest.json
-          diff -r --exclude=omavibetv-helper plugin build/stage/plugin
+          sha256sum "$runtime/omavibetv-helper" build/install/omavibetv-helper
+          cmp "$runtime/omavibetv-helper" build/install/omavibetv-helper
+          diff -r "$runtime" build/stage/plugin
           test -x "$runtime/omavibetv-helper"
           echo "79a46574c632923600ea2574788231ca493b76358b6aed469cf8b3b0ff4b3202  $runtime/omavibetv-helper" | sha256sum -c -
           pin=$(sha256sum "$runtime/omavibetv.bin" | cut -d' ' -f1)

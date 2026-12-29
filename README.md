@@ -70,4 +70,18 @@ If interrupted, reopen **Maintenance** on the same computer. Never delete a pend
 
 </details>
 
+<details>
+<summary>Verify the bundled binaries</summary>
+
+To reproduce a build, check out the commit you want to verify. Follow its [build workflow](.github/workflows/checks.yml) in a disposable x86-64 container using the pinned Arch image, package snapshot and `esp-serial-flasher` revision. Build the firmware first to generate the helper’s preview assets, then build and stage the helper with CMake.
+
+```sh
+cmp plugin/omavibetv-helper build/install/omavibetv-helper
+diff -r plugin build/stage/plugin
+```
+
+Both commands should exit successfully without output. CI also prints the SHA-256 digests of the bundled and rebuilt helpers.
+
+</details>
+
 Independent of Omarchy and VibeTV. [MIT](LICENSE) · Firmware for ESP8266 only.
